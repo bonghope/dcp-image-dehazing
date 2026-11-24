@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khử sương mù bằng Dark Channel Prior</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+<header class="page-header">
+<h1>Khử sương mù</h1>
+<p>Khôi phục ảnh ngoại cảnh bằng Dark Channel Prior và Guided Filter.</p>
+</header>
+<form method="post" enctype="multipart/form-data" data-suggest-url="{{ url_for('suggest') }}">
+  <label class="file">Ảnh có sương <input name="image" type="file" accept=".jpg,.jpeg,.png,.webp" aria-describedby="image-help"></label>
+  <div class="parameter">
+    <div class="parameter-heading">
+      <label for="size">Cửa sổ kênh tối</label>
+      <details class="parameter-help">
+        <summary aria-label="Hướng dẫn Cửa sổ kênh tối">i</summary>
+        <div class="help-panel">
+          <p>Kích thước vùng dùng để tìm điểm tối nhất. Mặc định 15 × 15 pixel. Chỉ chọn số lẻ.</p>
+          <p><strong>Giá trị gợi ý để thử</strong></p>
+          <ul><li>Kiến trúc, cành cây hoặc nhiều chi tiết nhỏ <strong>7–11</strong>.</li><li>Ảnh ngoại cảnh thông thường <strong>15</strong>.</li><li>Phong cảnh rộng, ít chi tiết nhỏ <strong>21–25</strong>. Nếu thấy viền quanh vật thể, giảm lại.</li></ul>
+        </div>
+      </details>
+    </div>
+    <input id="size" name="size" type="number" min="3" max="41" step="2" value="{{ params.size }}" required>
+  </div>
+  <div class="parameter">
+    <div class="parameter-heading">
+      <label for="strength">Mức khử sương</label>
+      <details class="parameter-help">
+        <summary aria-label="Hướng dẫn Mức khử sương">i</summary>
+        <div class="help-panel">
+          <p>Giá trị càng cao thì mức khử sương càng mạnh. Chọn 0 để giữ ảnh đầu vào. Mặc định 0,95.</p>
+          <p><strong>Giá trị gợi ý để thử</strong></p>
+          <ul><li>Sương nhẹ hoặc muốn giữ không khí mờ <strong>0,65–0,80</strong>.</li><li>Sương vừa <strong>0,85–0,95</strong>.</li><li>Sương dày, ít bầu trời <strong>0,95–0,98</strong>. Nếu trời hoặc vật trắng bị đổi màu, giảm mức này.</li></ul>
+        </div>
+      </details>
+    </div>
+    <input id="strength" name="strength" type="number" min="0" max="1" step="0.01" value="{{ params.strength }}" required>
+  </div>
+  <div class="parameter">
+    <div class="parameter-heading">
+      <label for="floor">Ngưỡng truyền dẫn</label>
+      <details class="parameter-help">
+        <summary aria-label="Hướng dẫn Ngưỡng truyền dẫn">i</summary>
+        <div class="help-panel">
+          <p>Giới hạn mức khuếch đại ở vùng sương dày. Tăng ngưỡng có thể giảm nhiễu và màu gắt, đồng thời giữ lại nhiều sương hơn. Mặc định 0,10.</p>
+          <p><strong>Giá trị gợi ý để thử</strong></p>
+          <ul><li>Ảnh đủ sáng, ít nhiễu <strong>0,10</strong>.</li><li>Ảnh thiếu sáng hoặc ảnh điện thoại bị nhiễu <strong>0,15–0,20</strong>.</li><li>Ảnh có nhiều bầu trời sáng từ <strong>0,35</strong>.</li></ul>
+        </div>
+      </details>
+    </div>
+    <input id="floor" name="floor" type="number" min="0.01" max="0.5" step="0.01" value="{{ params.floor }}" required>
+  </div>
+  <div class="actions"><button name="action" value="upload">Xử lý ảnh</button><button class="secondary" name="action" value="sample">Dùng mẫu mô phỏng</button></div>
+</form>
+<p id="image-help" class="note">Khi chọn ảnh mới, ứng dụng tự gợi ý thông số. Bạn có thể chỉnh tay và xử lý lại cùng ảnh trong tab này.</p>
+<p id="processing-status" role="status" hidden></p>
+<div id="results">
+{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+{% if images %}
+{% if scores %}<p class="note">Mẫu minh họa được tạo bằng cách thêm sương mô phỏng lên ảnh tham chiếu. PSNR càng cao thì ảnh càng gần ảnh tham chiếu theo sai số pixel.</p>{% endif %}
+<h2>Kết quả xử lý</h2>
+<figure class="comparison">
+  <figcaption class="comparison-labels">
+    <span>Ảnh gốc{% if scores %} <small>PSNR {{ scores.input }} dB</small>{% endif %}</span>
+    <span>Ảnh kết quả{% if scores %} <small>PSNR {{ scores.refined }} dB</small>{% endif %}</span>
+  </figcaption>
+  <div class="comparison-stage">
+    <img src="{{ images.refined }}" alt="Ảnh sau DCP và Guided Filter">
+    <img class="comparison-original" src="{{ images.input }}" alt="Ảnh gốc có sương">
+    <div class="comparison-divider" aria-hidden="true"><span>‹ ›</span></div>
+    <input class="comparison-range" type="range" min="0" max="100" value="50"
+           aria-label="Tỷ lệ hiển thị ảnh gốc">
+  </div>
+  <a download="anh-khu-suong.png" href="{{ images.refined }}">Tải ảnh kết quả PNG</a>
+</figure>
+<h2>Quy trình xử lý ảnh</h2>
+<p>Ánh sáng khí quyển ước lượng theo RGB <strong>{{ air | join(', ') }}</strong></p>
+<div class="grid">
+{% for key, label in [('input','Ảnh gốc có sương'),('dark','Kênh tối'),('raw_map','Bản đồ truyền dẫn thô'),('refined_map','Bản đồ truyền dẫn sau Guided Filter'),('raw','Ảnh DCP dùng truyền dẫn thô để đối chiếu'),('refined','Ảnh kết quả DCP + Guided Filter')] %}
+<figure>
+  <img src="{{ images[key] }}" alt="{{ label }}" loading="lazy">
+  <figcaption>{{ loop.index }}. {{ label }}{% if scores and key in ['input', 'raw', 'refined'] %}<small>PSNR {{ scores[key] }} dB</small>{% endif %}</figcaption>
+</figure>
+{% endfor %}
+</div>
+{% if scores %}
+<h3>Ảnh sạch tham chiếu</h3>
+<div class="grid"><figure><img src="{{ images.reference }}" alt="Ảnh sạch tham chiếu của mẫu mô phỏng" loading="lazy"></figure></div>
+{% endif %}
+{% endif %}
+</div>
+</main>
+<script src="{{ url_for('static', filename='process.js') }}" defer></script>
+</body>
+</html>
